@@ -1,15 +1,15 @@
-// 统计面板：指标、每轮复盘卡片与样式。
+// Панель статистики: метрики качества, карточки разбора ходов и стили.
 
     const h = React.createElement
     const metricDefinitions = [
-      ['intent', '意图命中率', '完全命中', '已判定'],
-      ['severe', '严重误判率', '严重误判', '已判定'],
-      ['coverage', '显示覆盖率', '实际展示', '有展示机会'],
-      ['direct', '可直接使用率', '原样发送', '展示后已发送'],
+      ['intent', 'Точность намерения', 'точное совпадение', 'оценено'],
+      ['severe', 'Доля грубых ошибок', 'грубых ошибок', 'оценено'],
+      ['coverage', 'Покрытие показов', 'показано', 'ходов'],
+      ['direct', 'Отправка без правок', 'как есть', 'после показа'],
     ]
-    const intentNames = {hit:'完全命中', partial:'部分命中', miss:'未命中'}
+    const intentNames = {hit:'Точное совпадение', partial:'Частичное совпадение', miss:'Не совпало'}
     const outcomeLabels = {
-      exact:'原样发送', different:'已另发文字', attachment:'发送含附件', 'no-send':'下一轮没有本人消息',
+      exact:'Отправлено как есть', different:'Отправлен другой текст', attachment:'Отправлено с вложением', 'no-send':'Нет ответа в следующем ходе',
     }
     function isCorrected(row) { return row.intent != null || row.severe != null }
     function unresolved(row) {
@@ -21,45 +21,45 @@
       const intent = decision(row,'intent'), severe = decision(row,'severe')
       const sent = follow?.text || (row.outcome === 'exact' ? row.text : '')
       const waiting = !row.outcome || row.outcome === 'no-send'
-      const unavailable = row.outcome === 'no-send' ? '下一轮没有本人消息' : !row.outcome ? '尚未确认发送'
-        : follow?.attachment ? '仅发送了附件' : here ? '实际消息暂未载入'
-          : row.actualText ? '实发：' + row.actualText : '在原会话查看实际消息'
+      const unavailable = row.outcome === 'no-send' ? 'Нет сообщения пользователя в следующем ходе' : !row.outcome ? 'Отправка ещё не подтверждена'
+        : follow?.attachment ? 'Отправлено только вложение' : here ? 'Текст сообщения ещё не загружен'
+          : row.actualText ? 'Отправлено: ' + row.actualText : 'Откройте исходный чат, чтобы увидеть текст'
       function rationale(field) {
         const reason = row.auto?.[field === 'intent' ? 'whyIntent' : 'whySevere']
-        return reasons[reason] || (waiting ? reasons.waiting : '打开原会话后，使用已加载的下一句补算。')
+        return reasons[reason] || (waiting ? reasons.waiting : 'Откройте исходный чат для автоматического пересчёта по следующему сообщению.')
       }
       const sharedReason = rationale('intent') === rationale('severe')
       const pill = (text,tone) => h('span',{className:'sn-pill sn-'+tone},text)
       function correction(field, title, options) {
         const manual = row[field]
         const auto = row.auto?.[field]
-        const autoName = field === 'intent' ? intentNames[auto] : typeof auto === 'boolean' ? (auto ? '严重误判' : '无严重误判') : null
+        const autoName = field === 'intent' ? intentNames[auto] : typeof auto === 'boolean' ? (auto ? 'Грубая ошибка' : 'Без грубых ошибок') : null
         return h('div',{className:'sn-verdict'},
           h('label', null, h('span', null, title),
             h('select', {'aria-label':title,value:manual == null ? '' : String(manual), onChange:e => {
               const v = e.target.value
               onChange(row, field, v === '' ? null : field === 'severe' && v !== 'unknown' ? v === 'true' : v)
-            }}, h('option',{value:''},'沿用自动 · '+(autoName || '待判断')),
-            ...options.map(([v,name])=>h('option',{key:v,value:v},name)),h('option',{value:'unknown'},'我也无法判断'))),
-          sharedReason ? null : h('small',null,'自动依据　'+rationale(field)))
+            }}, h('option',{value:''},'Автооценка · '+(autoName || 'не определено')),
+            ...options.map(([v,name])=>h('option',{key:v,value:v},name)),h('option',{value:'unknown'},'Затрудняюсь оценить'))),
+          sharedReason ? null : h('small',null,'Основание: '+rationale(field)))
       }
       return h('article',{className:'sn-review', 'data-severity':severe === true ? 'high' : undefined},
         h('div',{className:'sn-rowhead'},
-          h('span',{className:'sn-round'},'第 '+row.turn+' 轮'),
-          h('time',{dateTime:new Date(row.at).toISOString()},new Date(row.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})),
-          !here ? h('small',null,'会话 '+String(row.sessionId).slice(-6)) : null,
-          h('span',{className:'sn-source'},isCorrected(row) ? '含人工纠正' : waiting ? outcomeLabels[row.outcome] || '待发送' : row.auto ? '自动初判' : '待补算')),
+          h('span',{className:'sn-round'},'Ход '+row.turn),
+          h('time',{dateTime:new Date(row.at).toISOString()},new Date(row.at).toLocaleString('ru-RU',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})),
+          !here ? h('small',null,'Чат '+String(row.sessionId).slice(-6)) : null,
+          h('span',{className:'sn-source'},isCorrected(row) ? 'Исправлено вручную' : waiting ? outcomeLabels[row.outcome] || 'Ожидает отправки' : row.auto ? 'Автооценка' : 'Ожидает расчёта')),
         h('div',{className:'sn-pair'},
-          h('div',null,h('small',null,'当时建议'),h('p',null,row.text)),
-          h('div',null,h('small',null,'实际发送'),h('p',{className:sent ? '' : 'sn-muted'},sent || unavailable, sent && follow?.attachment ? '〔含附件〕' : ''))),
+          h('div',null,h('small',null,'Предложенная подсказка'),h('p',null,row.text)),
+          h('div',null,h('small',null,'Фактически отправлено'),h('p',{className:sent ? '' : 'sn-muted'},sent || unavailable, sent && follow?.attachment ? ' [с вложением]' : ''))),
         h('div',{className:'sn-rowfoot'},
-          pill(intentNames[intent] || '意图待判断',intent === 'hit' ? 'good' : 'neutral'),
-          pill(severe === true ? '严重误判' : severe === false ? '无严重误判' : '严重性待判断',severe === true ? 'warn' : 'neutral'),
-          h('button',{className:'sn-link',type:'button','aria-expanded':expanded,onClick:()=>setExpanded(!expanded)},expanded ? '收起' : '依据与纠正')),
+          pill(intentNames[intent] || 'Намерение не оценено',intent === 'hit' ? 'good' : 'neutral'),
+          pill(severe === true ? 'Грубая ошибка' : severe === false ? 'Без грубых ошибок' : 'Серьёзность не оценена',severe === true ? 'warn' : 'neutral'),
+          h('button',{className:'sn-link',type:'button','aria-expanded':expanded,onClick:()=>setExpanded(!expanded)},expanded ? 'Скрыть' : 'Подробности и правка')),
         expanded ? h('div',{className:'sn-edit'},
-          correction('intent','意图',[['hit','完全命中'],['partial','部分命中'],['miss','未命中']]),
-          correction('severe','严重性',[['false','无严重误判'],['true','严重误判']]),
-          sharedReason ? h('small',{className:'sn-reason'},'自动依据　'+rationale('intent')) : null) : null)
+          correction('intent','Намерение',[['hit','Точное совпадение'],['partial','Частичное совпадение'],['miss','Не совпало']]),
+          correction('severe','Серьёзность',[['false','Без грубых ошибок'],['true','Грубая ошибка']]),
+          sharedReason ? h('small',{className:'sn-reason'},'Основание: '+rationale('intent')) : null) : null)
     }
 
 
@@ -79,7 +79,7 @@
             const loaded = await readRounds()
             if (active && id === request) { setRows(loaded); setPerf(readPerf()); setError('') }
           } catch {
-            if (active && id === request) setError('无法读取本机统计，请检查 DSH 的本地存储权限。')
+            if (active && id === request) setError('Не удалось прочитать локальную статистику; проверьте доступ к хранилищу браузера.')
           }
         }
         window.addEventListener(statsChanged, refresh)
@@ -89,60 +89,60 @@
         return () => { active = false; clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener(statsChanged, refresh) }
       }, [])
       React.useEffect(() => {
-        reconcile(sessionId, chat).catch(() => setError('无法更新本机发送记录。'))
+        reconcile(sessionId, chat).catch(() => setError('Не удалось обновить локальный журнал отправок.'))
       }, [sessionId, chat?.order, chat?.timeline])
       const scoped = (rows ?? []).filter(r => scope === 'all' || r.sessionId === sessionId)
       const metrics = summarizeStats(scoped)
       const shown = scoped.filter(r => r.text).sort((a,b)=>b.at-a.at || b.turn-a.turn)
       const filters = [
-        ['all','全部',shown], ['severe','严重误判',shown.filter(r=>decision(r,'severe') === true)],
-        ['uncertain','待判断',shown.filter(unresolved)], ['manual','已纠正',shown.filter(isCorrected)],
+        ['all','Все',shown], ['severe','Грубые ошибки',shown.filter(r=>decision(r,'severe') === true)],
+        ['uncertain','Не оценено',shown.filter(unresolved)], ['manual','Исправлено',shown.filter(isCorrected)],
       ]
       const reviews = filters.find(([key])=>key === filter)[2]
       const change = (row, field, value) => updateRound(row.sessionId, row.turn, field, value)
-        .catch(() => setError('纠正未保存，请重试。'))
+        .catch(() => setError('Не удалось сохранить правку, попробуйте ещё раз.'))
       const switchScope = value => { setScope(value); setLimit(10); setFilter('all') }
-      return h('section', {className:'saynext-stats', 'aria-label':'建议统计'},
+      return h('section', {className:'saynext-stats', 'aria-label':'Статистика подсказок'},
         h('style',null,statsStyle), h('div',{className:'sn-page'},
           h('header',{className:'sn-head'},
-            h('div',null,h('h2',null,'建议统计'),h('p',null,'发出下一句后在本机自动对照，待判断的记录不计入命中率和误判率。')),
-            h('div',{className:'sn-switch',role:'group','aria-label':'统计范围'},
-              ...[['all','本机全部'],['session','当前会话']].map(([key,label])=>
+            h('div',null,h('h2',null,'Статистика подсказок'),h('p',null,'После отправки следующего сообщения подсказка автоматически сравнивается локально; неоценённые записи не учитываются в процентах.')),
+            h('div',{className:'sn-switch',role:'group','aria-label':'Охват статистики'},
+              ...[['all','Все чаты'],['session','Текущий чат']].map(([key,label])=>
                 h('button',{key,type:'button','aria-pressed':scope === key,onClick:()=>switchScope(key)},label)))),
           error ? h('p',{role:'alert'},error) : null,
           h(SharingControls,{}),
-          h('p',{className:'sn-muted'},'版本 ',typeof feedbackVersion === 'string' ? feedbackVersion : '未知',' · ',h('a',{href:'https://github.com/mantonlove/dsh-saynext/releases/latest',target:'_blank',rel:'noreferrer',className:'sn-link'},'查看更新')),
-          captureError ? h('p',{role:'status'},'本次运行有统计读写失败，部分回合可能缺失。') : null,
-          rows === null ? h('p',null,error ? '统计暂不可用。' : '正在读取本地记录…') : h(React.Fragment,null,
+          h('p',{className:'sn-muted'},'Версия ',typeof feedbackVersion === 'string' ? feedbackVersion : 'неизвестна',' · ',h('a',{href:'https://github.com/alexey-marochkin/dsh-saynext',target:'_blank',rel:'noreferrer',className:'sn-link'},'Репозиторий форка')),
+          captureError ? h('p',{role:'status'},'Во время сеанса были ошибки записи статистики, часть ходов могла не сохраниться.') : null,
+          rows === null ? h('p',null,error ? 'Статистика временно недоступна.' : 'Загрузка локальных записей…') : h(React.Fragment,null,
             h('div',{className:'saynext-metrics'},...metricDefinitions.map(([key,title,nLabel,dLabel])=>{
               const [n,d] = metrics[key]
               const fraction = d ? 100*n/d : null
               return h('div',{key,className:'sn-metric sn-m-'+key},
                 h('h3',null,title),
-                h('strong', null,fraction == null ? '—' : fraction.toLocaleString('zh-CN',{maximumFractionDigits:1}),
+                h('strong', null,fraction == null ? '—' : fraction.toLocaleString('ru-RU',{maximumFractionDigits:1}),
                   fraction == null ? null : h('span',null,'%')),
                 h('div',{className:'sn-track','aria-hidden':'true'}, h('i',{style:{width:(fraction ?? 0)+'%'}})),
                 h('small',null,n+' '+nLabel+' / '+d+' '+dLabel))
             })),
             h('div',{className:'sn-counts'},
-              h('span',null,'未生成 ',h('b',null,scoped.filter(r=>!r.text).length),' 轮'),
-              h('span',null,'晚到 ',h('b',null,perf.late),' 次'),
-              h('span',null,'平均生成耗时 ',h('b',null,averageLatency(perf) ?? '—'),averageLatency(perf) == null ? '' : ' ms'),
-              h('span',null,'部分命中 ',h('b',null,metrics.partial),' 条'),
-              h('span',null,'填入后改写 ',h('b',null,metrics.rewritten),' 条'),
-              h('span',null,'意图待判断 ',h('b',null,metrics.coverage[0]-metrics.intent[1]),' 条'),
-              h('span',null,'严重性待判断 ',h('b',null,metrics.coverage[0]-metrics.severe[1]),' 条')),
-            h('div',{className:'sn-listhead'},h('h3',null,'建议对照'),
-              h('p',null,`采用自动判断 ${metrics.automatic} 条 · 含人工纠正 ${metrics.corrected} 条`)),
-            h('div',{className:'sn-filters',role:'group','aria-label':'筛选建议'},
+              h('span',null,'Пропущено ',h('b',null,scoped.filter(r=>!r.text).length),' ходов'),
+              h('span',null,'Опоздало ',h('b',null,perf.late),' раз'),
+              h('span',null,'Среднее время генерации ',h('b',null,averageLatency(perf) ?? '—'),averageLatency(perf) == null ? '' : ' мс'),
+              h('span',null,'Частичных совпадений ',h('b',null,metrics.partial)),
+              h('span',null,'Отредактировано ',h('b',null,metrics.rewritten)),
+              h('span',null,'Намерение не оценено ',h('b',null,metrics.coverage[0]-metrics.intent[1])),
+              h('span',null,'Серьёзность не оценена ',h('b',null,metrics.coverage[0]-metrics.severe[1]))),
+            h('div',{className:'sn-listhead'},h('h3',null,'Сравнение подсказок'),
+              h('p',null,`Автооценка: ${metrics.automatic} · Вручную: ${metrics.corrected}`)),
+            h('div',{className:'sn-filters',role:'group','aria-label':'Фильтр подсказок'},
               ...filters.map(([key,title,items])=>h('button',{key,type:'button','aria-pressed':filter === key,
                 onClick:()=>{setFilter(key);setLimit(10)}},title,h('span',null,items.length)))),
             reviews.length ? reviews.slice(0,limit).map(row=>h(ReviewCard,{
               key:JSON.stringify([row.sessionId,row.turn]),row,here:row.sessionId === sessionId,
               follow:row.sessionId === sessionId ? followingMessage(chat,row.turn) : undefined,onChange:change,
-            })) : h('div',{className:'sn-empty'},h('strong',null,shown.length ? '这项筛选下还没有建议' : '还没有展示过的建议'),
-              h('p',null,shown.length ? '切换到「全部」可以查看其他记录。' : '灰字出现后会记在这里。你发出下一句时，插件会自动对照。')),
-            reviews.length > limit ? h('button',{type:'button',className:'sn-more',onClick:()=>setLimit(n=>n+10)},'查看更早的建议') : null)))
+            })) : h('div',{className:'sn-empty'},h('strong',null,shown.length ? 'По этому фильтру записей пока нет' : 'Подсказки ещё не показывались'),
+              h('p',null,shown.length ? 'Переключитесь на «Все», чтобы увидеть остальные записи.' : 'Как только появится подсказка в поле ввода, она сохранится здесь для сравнения с вашим следующим сообщением.')),
+            reviews.length > limit ? h('button',{type:'button',className:'sn-more',onClick:()=>setLimit(n=>n+10)},'Показать более ранние') : null)))
     }
 
     const statsStyle = `

@@ -168,10 +168,10 @@
       return null
     }
 
-    // 灰字末尾的按键提示：单条只提 Enter，多条提示可以 Tab 切换。
+    // Подсказка клавиш в конце серого текста: для одного варианта — Enter, для нескольких — Tab.
     function hintLabel(count, index, mode) {
       if (count <= 1) return mode === 'prefix' ? 'Tab' : '↵'
-      if (mode === 'prefix') return 'Tab 补全'
+      if (mode === 'prefix') return 'Tab дополнить'
       return `Tab ${index + 1}/${count} · ↵`
     }
 
@@ -487,7 +487,7 @@
       const live = React.createElement('div', {
         role: 'status', 'aria-live': 'polite', 'data-saynext': 'live',
         style: {position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap'},
-      }, mode === 'prefix' ? `补全提示：${suffix}` : `建议：${chosen}`)
+      }, mode === 'prefix' ? `Дополнение: ${suffix}` : `Подсказка: ${chosen}`)
       return React.createElement(React.Fragment, null, anchor, ReactDOM.createPortal(ghost, target), ReactDOM.createPortal(live, target))
     }
 

@@ -81,7 +81,7 @@ async function run(texts, messages, config = {}, extra = {}) {
   const payload = writes.at(-1)?.hint ?? ''
   check('K2a', calls.n === 2, `调用次数=${calls.n}`)
   check('K2b', payload.includes('pnpm pack'), payload.slice(0, 120))
-  check('K2c', calls.prompts[1]?.includes('只是在附和'), '重问时点明附和')
+  check('K2c', calls.prompts[1]?.includes('пустым согласием'), 'Повторный запрос объясняет отказ из-за пустого согласия')
 }
 
 // K3：两句都附和 → 整轮不写
@@ -321,29 +321,29 @@ async function run(texts, messages, config = {}, extra = {}) {
   check('K34', calls.n === 3 && writes.length === 0, '仅复述则留空')
 }
 
-// K36：95 字且第 30 字是句号 → 先按句号切走第一句（30 字），截断不该把句号连同后半句一起吞掉
+// K36: строка длиннее лимита (180), с точкой на 30-м символе -> оставляем первое законченное предложение.
 {
   const tidy = globalThis.__saynextTest?.tidy
   const first = '甲'.repeat(29) + '。'
-  const long = first + '乙'.repeat(65) // 30 + 65 = 95 字
+  const long = first + '乙'.repeat(165) // 30 + 165 = 195 > 180
   const cut = typeof tidy === 'function' ? tidy(long) : ''
-  check('K36', long.length === 95 && cut.length === 30 && cut === first, `in=${long.length} out=${cut.length} 尾部=${cut.slice(-1)}`)
+  check('K36', long.length === 195 && cut.length === 30 && cut === first, `in=${long.length} out=${cut.length} tail=${cut.slice(-1)}`)
 }
 
-// K37：首句本身超过 90 字（后面还跟一句）→ 仍要被截到 90，切句不能绕过上限
+// K37: первое предложение само длиннее лимита (180) -> всё равно обрезается до 180.
 {
   const tidy = globalThis.__saynextTest?.tidy
-  const long = '甲'.repeat(95) + '。' + '乙'.repeat(10) // 首句 96 字，总 106
+  const long = '甲'.repeat(185) + '。' + '乙'.repeat(10) // 186 + 10 = 196
   const cut = typeof tidy === 'function' ? tidy(long) : ''
-  check('K37', long.length === 106 && cut.length === 90, `in=${long.length} out=${cut.length}`)
+  check('K37', long.length === 196 && cut.length === 180, `in=${long.length} out=${cut.length}`)
 }
 
-// K35：最终句子上限——95 字输入应被切成正好 90 字
+// K35: строка без знаков препинания длиннее лимита -> обрезается ровно до 180.
 {
   const tidy = globalThis.__saynextTest?.tidy
-  const long = '跑一遍测试'.repeat(19) // 5 × 19 = 95 字，无标点，不会触发句级切分
+  const long = '跑一遍测试'.repeat(38) // 5 * 38 = 190
   const cut = typeof tidy === 'function' ? tidy(long) : ''
-  check('K35', typeof tidy === 'function' && long.length === 95 && cut.length === 90, `in=${long.length} out=${cut.length}`)
+  check('K35', typeof tidy === 'function' && long.length === 190 && cut.length === 180, `in=${long.length} out=${cut.length}`)
 }
 
 const partial = '跑一遍文档链接检查并把'
@@ -501,8 +501,8 @@ for (const suffix of ['', partial]) {
 }
 
 {
-  const { calls, writes } = await run([' '.repeat(639) + partial])
-  check('K40', calls.n === 1 && writes.length === 0, '本地达到接收上限也丢弃末尾半句')
+  const { calls, writes } = await run([' '.repeat(719) + partial])
+  check('K40', calls.n === 1 && writes.length === 0, 'При достижении лимита буфера вывода обрезанный хвост отбрасывается')
 }
 
 
@@ -574,6 +574,37 @@ for (const suffix of ['', partial]) {
   const { writes } = await run(['把 README 的安装三步补齐'])
   const item = JSON.parse(writes[0]?.hint ?? '{}').items?.[0] ?? {}
   check('K50', Array.isArray(item.candidates) && item.candidates.length === 1, `candidates=${JSON.stringify(item.candidates)}`)
+}
+
+// Русскоязычный форк: длинная русская подсказка (> 80 символов), кастомный промпт, лимит maxSuggestionChars и русские пустые согласия.
+{
+  const ruLong = 'Запусти полный набор тестов после сборки бандла и проверь, что все русские подписи в панели статистики отображаются корректно.'
+  const ruHistory = [
+    { role: 'user', content: 'Нужно перевести интерфейс плагина на русский и отключить внешнюю отправку данных.' },
+    { role: 'assistant', content: 'Перевёл панель статистики и отключил отправку фидбека, осталось проверить сборку.' },
+  ]
+  const { writes } = await run([ruLong], ruHistory)
+  const item = JSON.parse(writes[0]?.hint ?? '{}').items?.[0] ?? {}
+  check('K51', ruLong.length > 80 && item.text === ruLong, `len=${ruLong.length} text=${item.text}`)
+}
+{
+  const custom = 'Мой собственный системный промпт для подсказок.'
+  const { calls } = await run(['Проверь статус сборки в каталоге проекта'], undefined, { customPrompt: custom })
+  check('K52', calls.requests[0]?.system === custom, `system=${calls.requests[0]?.system}`)
+}
+{
+  const { writes } = await run(['Слишком длинная подсказка для лимита в сорок пять символов ровно\nЗапусти сборку'], undefined, { maxSuggestionChars: 45 })
+  const item = JSON.parse(writes[0]?.hint ?? '{}').items?.[0] ?? {}
+  check('K53', item.text === 'Запусти сборку', `text=${item.text}`)
+}
+{
+  const ruHistory = [
+    { role: 'user', content: 'Почему сборка клиента упала на Windows?' },
+    { role: 'assistant', content: 'Из-за переменной окружения HOME вместо USERPROFILE в тесте mirror.test.mjs.' },
+  ]
+  const { calls, writes } = await run(['Хорошо, давай\nДобавь подмену USERPROFILE в mirror.test.mjs'], ruHistory)
+  const item = JSON.parse(writes[0]?.hint ?? '{}').items?.[0] ?? {}
+  check('K54', calls.n === 1 && item.text === 'Добавь подмену USERPROFILE в mirror.test.mjs', `calls=${calls.n} text=${item.text}`)
 }
 
 console.log(`\n${bad === 0 ? 'ALL PASS' : 'FAILED'} pass=${ok} fail=${bad}`)

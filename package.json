@@ -1,10 +1,10 @@
 {
   "name": "dsh-saynext",
-  "version": "0.2.0",
-  "description": "Turn-end next-line suggestions for the DSH composer: the host drafts what you will likely say next, Enter takes it into the input, a second Enter sends it.",
+  "version": "0.3.0",
+  "description": "Плагин для DSH: подсказывает следующий промпт в поле ввода после ответа модели (русская локализация, настраиваемый промпт и лимит длины).",
   "type": "module",
   "license": "MIT",
-  "author": "manton",
+  "author": "manton (форк и локализация: alexey-marochkin)",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -14,11 +14,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mantonlove/dsh-saynext.git"
+    "url": "git+https://github.com/alexey-marochkin/dsh-saynext.git"
   },
-  "homepage": "https://github.com/mantonlove/dsh-saynext#readme",
+  "homepage": "https://github.com/alexey-marochkin/dsh-saynext#readme",
   "bugs": {
-    "url": "https://github.com/mantonlove/dsh-saynext/issues"
+    "url": "https://github.com/alexey-marochkin/dsh-saynext/issues"
   },
   "main": "lib/index.js",
   "exports": {

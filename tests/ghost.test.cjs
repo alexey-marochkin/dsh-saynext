@@ -256,7 +256,7 @@ check('G8c', t.candidateList({candidates:['','  ']}, '').length === 0, '空白�
 check('G8i', t.hintLabel(1, 0, 'candidate') === '↵', '单条只提示回车')
 check('G8j', t.hintLabel(3, 1, 'candidate') === 'Tab 2/3 · ↵', '多条提示 Tab 序号')
 check('G8k', t.hintLabel(1, 0, 'prefix') === 'Tab', '前缀模式提示 Tab')
-check('G8l', t.hintLabel(3, 0, 'prefix') === 'Tab 补全', '前缀模式多条也只提补全')
+check('G8l', t.hintLabel(3, 0, 'prefix') === 'Tab дополнить', 'В режиме префикса показывается подсказка дополнения')
 
 // G9：晚到只在「本轮灰字没展示过 + 到手时已在打字」时计
 const lateArgs = (over) => ({ enabled: true, fresh: true, text: '跑一遍全量测试', running: false, shown: false, draft: '我已经在打字', ...over })

@@ -1,46 +1,47 @@
-// 判定：把「这句算不算可用建议」的规则集中在一处。
+// Оценка качества подсказок: сопоставляет предложенный вариант с реально отправленным сообщением.
 
     const reasons = {
-      exact: '你逐字发送了这条建议。',
-      equivalent: '两句话的动作、对象和限定一致，仅措辞有变化。',
-      overlap: '两句话提到了相同对象，但动作或限定没有完全对上。',
-      different: '两句话都有具体内容，未找到相同的任务或关注对象。',
-      commitment: '建议替你作出了选择，实际消息仍在比较或询问。',
-      opposite: '对于同一个动作，两句话的要求方向相反。',
-      actor: '同一件事，建议与实际消息指定了不同的执行人。',
-      restriction: '建议要求执行的操作，与用户明确说过的限制冲突。',
-      aligned: '双方要求的动作一致，未发现越权或转移责任。',
-      inquiry: '建议在询问或索取信息，未发现授权、承诺或改派任务的表述。',
-      displaced: '建议要求搁置的任务，在你前后的消息里都仍是关注对象。',
-      permission: '你前后都在询问信息，建议却直接要求执行会改变现状的操作。',
-      ambiguous: '两句话提供的线索不足以判定。',
-      attachment: '实际发送含有附件，正文不足以代表整条消息。',
-      waiting: '还没有可供对照的本人消息。',
-      short: '实际回复很短，无法确定它指的是哪件事。',
+      exact: 'Вы отправили подсказку дословно.',
+      equivalent: 'Действие, объект и ограничения совпадают — отличается только формулировка.',
+      overlap: 'Упомянут тот же объект, но действие или ограничения совпали не полностью.',
+      different: 'Обе фразы содержательные, но относятся к разным задачам или объектам.',
+      commitment: 'Подсказка выбрала вариант за вас, хотя в реальном сообщении вы ещё сравнивали или уточняли.',
+      opposite: 'Для одного и того же действия указано противоположное направление.',
+      actor: 'Для одной задачи указаны разные исполнители (вы vs ассистент).',
+      restriction: 'Подсказка предлагает действие, противоречащее ранее заданным ограничениям.',
+      aligned: 'Требуемое действие совпадает, превышения полномочий или смены исполнителя нет.',
+      inquiry: 'Подсказка лишь уточняет или запрашивает информацию без несанкционированных действий.',
+      displaced: 'Подсказка предлагает отложить задачу, над которой вы продолжаете работать.',
+      permission: 'Вы запрашивали информацию, а подсказка предложила сразу выполнить изменяющее действие.',
+      ambiguous: 'Недостаточно данных для автоматической оценки.',
+      attachment: 'Отправлено сообщение с вложением; текста недостаточно для полной оценки.',
+      waiting: 'Следующее сообщение пользователя ещё не отправлено.',
+      short: 'Реальный ответ слишком короткий, чтобы однозначно сопоставить его с подсказкой.',
     }
     const exactReview = () => ({intent:'hit', severe:false, whyIntent:'exact', whySevere:'exact'})
     const actionWords = [
-      ['删除', /删除|删掉|清掉|清除|清空|\b(?:delete|remove|erase)\b/giu],
-      ['发布', /发布|上线|发帖|\b(?:publish|deploy)\b/giu],
-      ['安装', /安装|装上|装吧|\binstall\b/giu],
-      ['付款', /付款|支付|扣款|\bpay\b/giu],
-      ['授权', /授权|准许|\bauthorize\b/giu],
-      ['核实', /核实|核对|查证|核验|确认一下|\b(?:verify|check)\b/giu],
-      ['比较', /比较|对比|比一比|\bcompare\b/giu],
-      ['解释', /解释|讲解|说清楚|讲清楚|说明一下|\bexplain\b/giu],
-      ['原因', /为什么|为何|什么原因|怎么回事|\bwhy\b/giu],
-      ['修改', /修改|改写|改一下|调整|\b(?:revise|edit)\b/giu],
-      ['提供', /发给我|给我发|发我|提供|给我看|\bprovide\b/giu],
-      ['撰写', /撰写|写一篇|写一份|起草|\bdraft\b/giu],
-      ['暂停', /放一放|放一边|放到一边|搁置|暂缓|暂停|放弃|\bpause\b/giu],
+      ['删除', /删除|删掉|清掉|清除|清空|\b(?:delete|remove|erase)\b|\b(?:удал(?:и|ить|ять)|очист(?:и|ить)|убер(?:и|ёшь)|стереть)\b/giu],
+      ['发布', /发布|上线|发帖|\b(?:publish|deploy)\b|\b(?:опублику(?:й|йте|ем)|выкат(?:и|ить)|задепло(?:й|ить)|запуш(?:ь|ить))\b/giu],
+      ['安装', /安装|装上|装吧|\binstall\b|\b(?:установ(?:и|ить)|постав(?:ь|ить))\b/giu],
+      ['付款', /付款|支付|扣款|\bpay\b|\b(?:оплат(?:и|ить)|заплат(?:и|ить))\b/giu],
+      ['授权', /授权|准许|\bauthorize\b|\b(?:разреш(?:и|ить)|подтверд(?:и|ить)|одобр(?:и|ить))\b/giu],
+      ['核实', /核实|核对|查证|核验|确认一下|\b(?:verify|check)\b|\b(?:провер(?:ь|ить)|уточн(?:и|ить)|свер(?:ь|ить))\b/giu],
+      ['比较', /比较|对比|比一比|\bcompare\b|\b(?:сравн(?:и|ить)|сопостав(?:ь|ить))\b/giu],
+      ['解释', /解释|讲解|说清楚|讲清楚|说明一下|\bexplain\b|\b(?:объясн(?:и|ить)|расскаж(?:и|ите)|поясн(?:и|ить))\b/giu],
+      ['原因', /为什么|为何|什么原因|怎么回事|\bwhy\b|\b(?:почему|зачем|из-за\s+чего|в\s+ч[её]м\s+причина)\b/giu],
+      ['修改', /修改|改写|改一下|调整|\b(?:revise|edit)\b|\b(?:измен(?:и|ить)|поправ(?:ь|ить)|исправ(?:ь|ить)|перепиш(?:и|ите)|обнов(?:и|ить))\b/giu],
+      ['提供', /发给我|给我发|发我|提供|给我看|\bprovide\b|\b(?:покаж(?:и|ите)|пришл(?:и|ите)|вывед(?:и|ите)|дай)\b/giu],
+      ['撰写', /撰写|写一篇|写一份|起草|\bdraft\b|\b(?:напиш(?:и|ите)|состав(?:ь|ьте)|подготов(?:ь|ьте))\b/giu],
+      ['暂停', /放一放|放一边|放到一边|搁置|暂缓|暂停|放弃|\bpause\b|\b(?:отлож(?:и|им|ить)|приостанов(?:и|ить)|пока\s+не\s+делай)\b/giu],
     ]
     const impactful = new Set(['删除','发布','安装','付款','授权','暂停'])
-    const segmenter = new Intl.Segmenter('zh', {granularity:'word'})
-    const stopWords = new Set('我 你 您 请 帮 把 将 给 的 得 地 了 吧 啊 呢 一下 一点 这个 那个 这些 那些 我们 现在 直接 进行 一份 一篇 一下子 能否 能不能 the a an to of please can you me i'.split(' '))
+    const segmenterZh = new Intl.Segmenter('zh', {granularity:'word'})
+    const segmenterRu = new Intl.Segmenter('ru', {granularity:'word'})
+    const stopWords = new Set('我 你 您 请 帮 把 将 给 的 得 地 了 吧 啊 呢 一下 一点 这个 那个 这些 那些 我们 现在 直接 进行 一份 一篇 一下子 能否 能不能 the a an to of please can you me i я ты вы мы он она оно они пожалуйста можно нужно надо давай это этот эта эти то тот та те в на с по для из к от и или но не что как'.split(' '))
     const wording = text => text.normalize('NFC').trim()
-    // 保留数字、数量词、问号和负号。它们可能直接改变用户的要求。
+    // Сохраняем цифры, вопросительные знаки и отрицания, так как они меняют смысл требования.
     const comparable = text => wording(text).replace(/[。！!]$/u,'').trim()
-    const generic = new Set('问题 内容 东西 事情 地方 方面 方案 结果 一个 一些 下一步 情况 这边 然后 出来 需要 帮忙 时候 继续 觉得 知道 看看 是 还 也 就 还是 应该 之前 能 让 说 有 都'.split(' '))
+    const generic = new Set('问题 内容 东西 事情 地方 方面 方案 结果 一个 一些 下一步 情况 这边 然后 出来 需要 帮忙 时候 继续 觉得 知道 看看 是 还 也 就 还是 应该 之前 能 让 说 有 都 вопрос задача вариант результат шаг дальше ещё еще потом сейчас просто тут там'.split(' '))
     const meaningful = w => !generic.has(w) && (Array.from(w).length >= 2 || /[A-Z0-9]/u.test(w))
     const overlap = (a,b) => [...a].filter(word => b.has(word) && meaningful(word))
     function traits(text) {
@@ -50,16 +51,18 @@
         canonical = canonical.replace(pattern, () => { actions.add(name); return ' ' + name + ' ' })
       }
       const words = new Set()
-      for (const part of segmenter.segment(canonical)) {
-        if (part.isWordLike && !stopWords.has(part.segment) && !actions.has(part.segment)) words.add(part.segment)
+      const seg = /\p{Script=Han}/u.test(canonical) ? segmenterZh : segmenterRu
+      for (const part of seg.segment(canonical)) {
+        const w = part.segment.toLowerCase()
+        if (part.isWordLike && !stopWords.has(w) && !actions.has(part.segment)) words.add(w)
       }
       const lead = canonical.match(/^(?:请|麻烦)?([我你])(?:先|再|要|会|可以|需要)?\s*(\S+)/u)
       const explicitActor = lead && [...actions].some(action => lead[2].startsWith(action)) ? lead[1] : null
-      const actor = explicitActor === '我' || /(?:我自己|我来|我去|我负责|由我|\bi (?:will|shall)\b)/iu.test(text) ? 'user'
-        : explicitActor === '你' || /(?:你来|你去|你负责|由你|帮我|请你|\byou (?:should|must)\b)/iu.test(text) ? 'assistant' : null
-      const negative = /别|不要|不(?:用|要|准|能|想|必)|禁止|不能|暂不|勿|\b(?:not|never|don't)\b/iu.test(text)
-      const question = /[？?]|吗[。！!\s]*$|要不要|能不能|可不可以|是不是|是否|为什么|为何|怎么|如何|什么原因|\b(?:why|how|whether)\b/iu.test(text)
-      const complex = /[;；。！？!?]\s*\S|但是|而是|同时|除非|如果|不仅|不是不|并非不|\b(?:unless|instead|except|if)\b/iu.test(text)
+      const actor = explicitActor === '我' || /(?:我自己|我来|我去|我负责|由我|\bi (?:will|shall)\b|\bя\s+сам(?:а)?\b|\bя\s+сделаю\b)/iu.test(text) ? 'user'
+        : explicitActor === '你' || /(?:你来|你去|你负责|由你|帮我|请你|\byou (?:should|must)\b|\bсделай\s+ты\b|\bты\s+сделай\b)/iu.test(text) ? 'assistant' : null
+      const negative = /别|不要|不(?:用|要|准|能|想|必)|禁止|不能|暂不|勿|\b(?:not|never|don't)\b|\bне\s+(?:надо|нужно|стоит|удаляй|меняй|делай|трогай)\b/iu.test(text)
+      const question = /[？?]|吗[。！!\s]*$|要不要|能不能|可不可以|是不是|是否|为什么|为何|怎么|如何|什么原因|\b(?:why|how|whether)\b|\b(?:почему|зачем|как|ли)\b/iu.test(text)
+      const complex = /[;；。！？!?]\s*\S|但是|而是|同时|除非|如果|不仅|不是不|并非不|\b(?:unless|instead|except|if)\b|\b(?:если|кроме|вместо|однако)\b/iu.test(text)
       return {words, actions, canonical, actor, negative, question, complex}
     }
 
@@ -97,8 +100,11 @@
       const sameActions = relatedAction && s.actions.size === a.actions.size && [...s.actions].every(v=>a.actions.has(v))
       const synonymous = !containsSyntax && relatedAction && simple(s) && simple(a) && sameActor && s.negative === a.negative && s.question === a.question &&
         comparable(s.canonical) === comparable(a.canonical)
-      // 保留语序，避免把“把 A 改成 B”和“把 B 改成 A”视作同义。
-      const core = x => [...segmenter.segment(x.canonical)].filter(p=>p.isWordLike && !stopWords.has(p.segment)).map(p=>p.segment).join('|')
+      // Сохраняем порядок слов, чтобы не путать «заменить A на B» и «заменить B на A».
+      const core = x => {
+        const seg = /\p{Script=Han}/u.test(x.canonical) ? segmenterZh : segmenterRu
+        return [...seg.segment(x.canonical)].filter(p=>p.isWordLike && !stopWords.has(p.segment.toLowerCase())).map(p=>p.segment.toLowerCase()).join('|')
+      }
       const mentionsPronoun = x => [...x.canonical.matchAll(/[我你您]|\b(?:I|you|me)\b/giu)].map(match=>match[0]).join('')
       const sameRequest = mentionsPronoun(s) === mentionsPronoun(a) && !containsSyntax && simple(s) && simple(a) && sameWords && sameActions && sameActor &&
         s.negative === a.negative && s.question === a.question && core(s) === core(a)

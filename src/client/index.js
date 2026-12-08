@@ -43,7 +43,7 @@ window.__ModuleLoader__.load({
       const remote = ctx.get('remote')
       const readHint = () => remote?.settings
       ctx.slots.inject('conversation.view', () => ctx.slots.register({
-        name: 'conversation.view', id: 'saynext-stats', order: 65, label: '建议统计',
+        name: 'conversation.view', id: 'saynext-stats', order: 65, label: 'Статистика подсказок',
       }, props => h(StatsPanel, props)))
       ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
         name: 'conversation.input.overlay',

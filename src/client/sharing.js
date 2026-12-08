@@ -8,7 +8,7 @@
     // 具体接收方在 feedback-target.json 里；build.mjs 会把它写成带标记的单行常量，
     // 打包脚本 scripts/package-feedback.mjs 依赖这对标记做替换。
     const feedbackTarget = null
-    const feedbackVersion = '0.2.0'
+    const feedbackVersion = '0.3.0'
     const policy = 'paired-text-v1'
     const sharingChanged = 'saynext-sharing-changed'
     const targetKey = feedbackTarget && JSON.stringify([policy, feedbackTarget.url, feedbackTarget.owner])
@@ -30,7 +30,7 @@
     }
 
     async function setSharing(enabled, downloadedAt) {
-      if (enabled && !feedbackTarget) throw Error('当前版本尚未配置接收服务')
+      if (enabled && !feedbackTarget) throw Error('В этой сборке внешняя отправка обратной связи отключена')
       activeUpload?.abort()
       const db = await statsDb()
       await new Promise((resolve, reject) => {
@@ -279,8 +279,8 @@
         refresh()
         return () => { alive = false; window.removeEventListener(sharingChanged,refresh) }
       }, [])
-      if (!feedbackTarget) return h('p',null,'此安装包仅在本机统计，尚未连接作者的反馈服务。')
-      if (choice === undefined) return h('p',{role:'status'},error || '正在读取分享设置…')
+      if (!feedbackTarget) return h('p',{className:'sn-muted'},'Статистика хранится только локально; отправка данных на внешние серверы отключена.')
+      if (choice === undefined) return h('p',{role:'status'},error || 'Загрузка настроек…')
       const select = async enabled => {
         try {await setSharing(enabled);setError('')}
         catch {setError('选择保存失败，请重试。')}
