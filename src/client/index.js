@@ -13,7 +13,7 @@
  * 产出仍然是单文件 lib/client.js，外壳与导出接口保持原样。
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-saynext',
+  id: '@devos-dsh/dsh-saynext',
   factory: (require) => {
     const React = require('react')
     const ReactDOM = require('react-dom')

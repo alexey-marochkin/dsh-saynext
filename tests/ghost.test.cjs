@@ -77,7 +77,7 @@ function check(id, ok, detail) {
   else { fail += 1; console.log(`${id} FAIL ${detail ?? ''}`) }
 }
 
-check('G0', captured?.id === 'dsh-saynext', `id=${captured?.id}`)
+check('G0', captured?.id === '@devos-dsh/dsh-saynext', `id=${captured?.id}`)
 const t = captured.exports.__test
 check('G1', typeof t?.ghostVisible === 'function' && typeof t?.findGhostTarget === 'function', 'test hooks exposed')
 

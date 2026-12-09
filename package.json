@@ -1,5 +1,5 @@
 {
-  "name": "dsh-saynext",
+  "name": "@devos-dsh/dsh-saynext",
   "version": "0.3.0",
   "description": "Плагин для DSH: подсказывает следующий промпт в поле ввода после ответа модели (русская локализация, настраиваемый промпт и лимит длины).",
   "type": "module",
@@ -16,7 +16,7 @@
     "type": "git",
     "url": "git+https://github.com/alexey-marochkin/dsh-saynext.git"
   },
-  "homepage": "https://github.com/alexey-marochkin/dsh-saynext#readme",
+  "homepage": "https://devos.aicent.ru/dsh-plugins/dsh-saynext/",
   "bugs": {
     "url": "https://github.com/alexey-marochkin/dsh-saynext/issues"
   },
@@ -38,7 +38,8 @@
     "docs/feedback.md"
   ],
   "engines": {
-    "node": "^22.19 || >=24"
+    "node": "^22.19 || >=24",
+    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": ">=3.18.4 <4"
@@ -66,5 +67,8 @@
   "devDependencies": {
     "esbuild": "^0.25.12",
     "fake-indexeddb": "6.2.8"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
