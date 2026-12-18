@@ -1,6 +1,6 @@
 {
   "name": "@devos-dsh/dsh-saynext",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Плагин для DSH: подсказывает следующий промпт в поле ввода после ответа модели (русская локализация, настраиваемый промпт и лимит длины).",
   "type": "module",
   "license": "MIT",
@@ -60,7 +60,7 @@
     }
   },
   "scripts": {
-    "test": "node build.mjs && node tests/ghost.test.cjs && node tests/dom.test.cjs && node tests/dom-multi.test.cjs && node tests/quality.test.mjs && node --test tests/context.test.mjs tests/mirror.test.mjs tests/evaluation.test.mjs tests/feedback.test.mjs",
+    "test": "node build.mjs && node tests/ghost.test.cjs && node tests/dom.test.cjs && node tests/dom-multi.test.cjs && node tests/quality.test.mjs && node --test tests/*.test.mjs",
     "evaluate": "node scripts/evaluate.mjs",
     "build": "node build.mjs"
   },

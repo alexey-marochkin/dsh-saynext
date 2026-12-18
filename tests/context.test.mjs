@@ -93,3 +93,42 @@ test('没有用户原话时区分空日志与只有助手的日志', () => {
   assert.equal(onlyAssistant.reason, 'no-user')
   assert.equal(onlyAssistant.prompt, '')
 })
+
+test('未完成清单：只留和当前话题沾边、且没被完成确认兑现的要求', () => {
+  const x = frame(...pair('把 0.2.0 发到 npm，然后同步 README 的安装说明。','先跑测试。'),
+    ...pair('README 的安装说明已经改好了吗？','已改好。'),
+    ...pair('把 CHANGELOG 补上 0.2.0 一节','已完成 CHANGELOG 补写。'),
+    ...pair('别动版本号，README 里的截图先换掉','收到。'))
+  assert.match(x.prompt, /Запросы пользователя без явного подтверждения выполнения/)
+  const listed = x.prompt.split('\n').filter(line => line.startsWith('- Ход '))
+  assert.ok(listed.some(line => /README/.test(line)), listed.join(' | '))
+  assert.ok(!listed.some(line => /已经改好了吗/.test(line)), listed.join(' | '))
+  assert.ok(!listed.some(line => /把 CHANGELOG 补上/.test(line)), listed.join(' | '))
+})
+
+test('未完成清单不捞出与当前话题无关的旧要求', () => {
+  const x = frame(...pair('第十三章 单元测验','已交。'), ...pair('帮我看看这个插件的安装日志','日志在这。'))
+  const listed = x.prompt.split('\n').filter(line => line.startsWith('- Ход '))
+  assert.ok(!listed.some(line => /单元测验/.test(line)), listed.join(' | '))
+})
+
+test('未完成清单只取最近八轮，最靠后的优先，重复的只留一条', () => {
+  const topics = ['报错文案','报错文案','报错文案','报错文案','报错文案','报错文案','报错文案','报错文案','报错文案']
+  const rounds = topics.map((topic, i) => pair(`调整 ${String.fromCharCode(65 + i)} 模块的${topic}`, '好。'))
+  const x = frame(...rounds.flat())
+  const listed = x.prompt.split('\n').filter(line => line.startsWith('- Ход '))
+  assert.ok(listed.length <= 4, listed.join(' | '))
+  assert.ok(!listed.some(line => /调整 A 模块/.test(line)), listed.join(' | '))
+  assert.ok(listed.some(line => /调整 I 模块/.test(line)), listed.join(' | '))
+})
+
+test('openRequests поддерживает русскоязычные поручения без подтверждения выполнения', () => {
+  const x = frame(
+    ...pair('Обнови README.md после сборки пакета.', 'Сделаю позже.'),
+    ...pair('Добавь тест в tests/context.test.mjs', 'Выполнено добавление в tests/context.test.mjs.'),
+    ...pair('Проверь раздел установки в README.md перед релизом', 'Принято.'),
+  )
+  const listed = x.prompt.split('\n').filter(line => line.startsWith('- Ход '))
+  assert.ok(listed.some(line => /Обнови README\.md/.test(line)), listed.join(' | '))
+  assert.ok(!listed.some(line => /Добавь тест/.test(line)), listed.join(' | '))
+})

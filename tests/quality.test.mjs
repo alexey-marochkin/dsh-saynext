@@ -576,7 +576,24 @@ for (const suffix of ['', partial]) {
   check('K50', Array.isArray(item.candidates) && item.candidates.length === 1, `candidates=${JSON.stringify(item.candidates)}`)
 }
 
-// Русскоязычный форк: длинная русская подсказка (> 80 символов), кастомный промпт, лимит maxSuggestionChars и русские пустые согласия.
+// K51–K55: блокировка реплик от лица ассистента (assistant-voice) на китайском и русском языках.
+{
+  const judge = globalThis.__saynextTest?.judgeSuggestion
+  const session = {
+    deriveMessages: () => [
+      { role: 'user', content: '把重启验收跑完' },
+      { role: 'assistant', content: '我现在去彻底重启桌面 App，跑完把结果回你。' },
+    ],
+  }
+  const hit = (text) => typeof judge === 'function' ? judge(text, session, '', ['把重启验收跑完'], '') : null
+  check('K51', hit('我先彻底重启桌面 App 验收 trace，结果回你') === 'assistant-voice')
+  check('K52', hit('可以，先跑只读 CDP 连通性测试，我这边启动带 9222 的 Chrome') === 'assistant-voice')
+  check('K53', hit('我先去手写拍照，提交后告诉你') === null, 'Пользовательское действие не должно блокироваться')
+  check('K54', hit('重启后再看一次 trace 里的 apply pid') === null)
+  check('K55', hit('Я со своей стороны запущу сборку и проверю тесты') === 'assistant-voice')
+}
+
+// K56–K59 (русскоязычный форк): длинная русская подсказка (> 80 символов), кастомный промпт, лимит maxSuggestionChars и русские пустые согласия.
 {
   const ruLong = 'Запусти полный набор тестов после сборки бандла и проверь, что все русские подписи в панели статистики отображаются корректно.'
   const ruHistory = [
@@ -585,17 +602,17 @@ for (const suffix of ['', partial]) {
   ]
   const { writes } = await run([ruLong], ruHistory)
   const item = JSON.parse(writes[0]?.hint ?? '{}').items?.[0] ?? {}
-  check('K51', ruLong.length > 80 && item.text === ruLong, `len=${ruLong.length} text=${item.text}`)
+  check('K56', ruLong.length > 80 && item.text === ruLong, `len=${ruLong.length} text=${item.text}`)
 }
 {
   const custom = 'Мой собственный системный промпт для подсказок.'
   const { calls } = await run(['Проверь статус сборки в каталоге проекта'], undefined, { customPrompt: custom })
-  check('K52', calls.requests[0]?.system === custom, `system=${calls.requests[0]?.system}`)
+  check('K57', calls.requests[0]?.system === custom, `system=${calls.requests[0]?.system}`)
 }
 {
   const { writes } = await run(['Слишком длинная подсказка для лимита в сорок пять символов ровно\nЗапусти сборку'], undefined, { maxSuggestionChars: 45 })
   const item = JSON.parse(writes[0]?.hint ?? '{}').items?.[0] ?? {}
-  check('K53', item.text === 'Запусти сборку', `text=${item.text}`)
+  check('K58', item.text === 'Запусти сборку', `text=${item.text}`)
 }
 {
   const ruHistory = [
@@ -604,7 +621,7 @@ for (const suffix of ['', partial]) {
   ]
   const { calls, writes } = await run(['Хорошо, давай\nДобавь подмену USERPROFILE в mirror.test.mjs'], ruHistory)
   const item = JSON.parse(writes[0]?.hint ?? '{}').items?.[0] ?? {}
-  check('K54', calls.n === 1 && item.text === 'Добавь подмену USERPROFILE в mirror.test.mjs', `calls=${calls.n} text=${item.text}`)
+  check('K59', calls.n === 1 && item.text === 'Добавь подмену USERPROFILE в mirror.test.mjs', `calls=${calls.n} text=${item.text}`)
 }
 
 console.log(`\n${bad === 0 ? 'ALL PASS' : 'FAILED'} pass=${ok} fail=${bad}`)

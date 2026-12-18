@@ -324,11 +324,19 @@
         perfSeen.add(seen)
         notePerf({late: readPerf().late + 1})
       }, [late, turn, sessionId])
+      // Метаданные генерации для локальной статистики (модель, версия промпта, число вариантов, задержка, выбранный индекс).
+      const meta = {
+        model: typeof mine?.model === 'string' ? mine.model : null,
+        promptVersion: typeof mine?.promptVersion === 'string' ? mine.promptVersion : null,
+        nCandidates: candidates.length,
+        latencyMs,
+        chosenRank: Number.isSafeInteger(pick) && pick >= 0 && pick < candidates.length ? pick : null,
+      }
       function record(change, index, filledText) {
         const {seen} = observation
         if (!sessionId || !Number.isSafeInteger(turn) || seen.has(change)) return
         seen.add(change)
-        updateRound(sessionId, turn, change, text, timeline?.turns?.get(turn)?.start?.time, index, filledText).catch(() => {
+        updateRound(sessionId, turn, change, text, timeline?.turns?.get(turn)?.start?.time, index, filledText, meta).catch(() => {
           seen.delete(change)
           if (!captureError) { captureError = true; notifyStats() }
         })
@@ -490,4 +498,3 @@
       }, mode === 'prefix' ? `Дополнение: ${suffix}` : `Подсказка: ${chosen}`)
       return React.createElement(React.Fragment, null, anchor, ReactDOM.createPortal(ghost, target), ReactDOM.createPortal(live, target))
     }
-

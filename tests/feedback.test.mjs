@@ -226,3 +226,50 @@ test('新版下载器返回与选择对应的单条安装命令',async()=>{
     }finally{await rm(directory,{force:true,recursive:true})}
   }
 })
+
+test('пустые ходы без подсказки и строки с секретами не попадают в очередь отправки',async()=>{
+  const {IDBFactory}=await import('fake-indexeddb')
+  const {runInNewContext}=await import('node:vm')
+  const events=[], target={url:'https://example.invalid/receive',owner:'Тестовый получатель'}
+  const source=(await readFile(new URL('../lib/client.js',import.meta.url),'utf8')).replace(
+    /\/\* saynext-feedback-target \*\/ [^\n]+? \/\* end-saynext-feedback-target \*\//u,JSON.stringify(target))
+  const win=new EventTarget()
+  win.indexedDB=new IDBFactory()
+  win.__SAYNEXT_TEST__=true
+  let api
+  win.__ModuleLoader__={load:({factory})=>{api=factory(()=>({})).__test}}
+  runInNewContext(source,{window:win,crypto,Event,AbortController,setTimeout,clearTimeout,
+    fetch:async(_url,init)=>{events.push(JSON.parse(init.body));return new Response(null,{status:204})}})
+  await api.setSharing(true)
+  const at=Date.now()+1
+  await api.updateRound('e',1,'opportunity','',at)
+  await api.updateRound('e',1,'shown','',at)
+  await api.updateRound('e',2,'shown','Используй токен ghp_abcdefghijklmnopqrstuvwxyz012345',at)
+  await api.flushSamples()
+  assert.equal(events.length,0)
+  await api.updateRound('e',3,'shown','Прогони тесты после сборки',at)
+  await api.flushSamples()
+  assert.equal(events.length,1)
+  assert.equal(events[0].suggestion,'Прогони тесты после сборки')
+})
+
+test('в собранном lib/client.js внешняя телеметрия полностью отключена (feedbackTarget=null, без supabase.co и автоотправки)',async()=>{
+  const {IDBFactory}=await import('fake-indexeddb')
+  const {runInNewContext}=await import('node:vm')
+  const source=await readFile(new URL('../lib/client.js',import.meta.url),'utf8')
+  assert.equal(source.includes('supabase.co'),false)
+  assert.match(source,/const feedbackTarget\s*=\s*\/\*\s*saynext-feedback-target\s*\*\/\s*null\s*\/\*\s*end-saynext-feedback-target\s*\*\//)
+  const win=new EventTarget()
+  win.indexedDB=new IDBFactory()
+  win.__SAYNEXT_TEST__=true
+  let api, fetchCalls=0
+  win.__ModuleLoader__={load:({factory})=>{api=factory(()=>({})).__test}}
+  runInNewContext(source,{window:win,crypto,Event,AbortController,setTimeout,clearTimeout,
+    fetch:async()=>{fetchCalls+=1;return new Response(null,{status:204})}})
+  assert.equal(await api.preference(),null)
+  await assert.rejects(() => api.setSharing(true))
+  await api.updateRound('no-net',1,'shown','Проверь локальную статистику',Date.now())
+  assert.equal(await api.nextSample(),undefined)
+  await api.flushSamples()
+  assert.equal(fetchCalls,0)
+})

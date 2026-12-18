@@ -8,7 +8,7 @@
     // 具体接收方在 feedback-target.json 里；build.mjs 会把它写成带标记的单行常量，
     // 打包脚本 scripts/package-feedback.mjs 依赖这对标记做替换。
     const feedbackTarget = null
-    const feedbackVersion = '0.3.0'
+    const feedbackVersion = '0.3.1'
     const policy = 'paired-text-v1'
     const sharingChanged = 'saynext-sharing-changed'
     const targetKey = feedbackTarget && JSON.stringify([policy, feedbackTarget.url, feedbackTarget.owner])
@@ -73,7 +73,7 @@
             try { await setSharing(installed.enabled,installed.chosenAt) }
             catch {
               sharingPaused = true
-              uploadMessage = '未能保存桌面安装选择，已暂停同步。'
+              uploadMessage = 'Не удалось сохранить выбор из установщика; отправка приостановлена.'
               announce()
             }
             return
@@ -92,10 +92,20 @@
 
     function stageSample(tx, row, change, value, eventTime) {
       if (!feedbackTarget || sharingPaused) return
+      // Пустые ходы без подсказки не ставятся в очередь.
+      if (typeof row.text !== 'string' || row.text.trim() === '') return
       const pref = tx.objectStore('sharing').get('choice')
       pref.onsuccess = () => {
         const choice = pref.result
         if (!choice?.enabled || choice.target !== targetKey) return
+        // Fail-closed защита: при обнаружении секрета или ключа запись блокируется и не попадает в очередь.
+        const raw = change === 'outcome'
+          ? [row.text, value?.follow?.text, value?.previousUser, value?.previousAssistant]
+          : [row.text]
+        if (raw.some(sensitive)) {
+          if (!row.shareBlocked) { row.shareBlocked = true; tx.objectStore('rounds').put(row) }
+          return
+        }
         if (!row.shareId) {
           if (!['opportunity','shown','filled'].includes(change) ||
               !Number.isFinite(eventTime) || eventTime < choice.since || row.at < choice.since) return
@@ -164,7 +174,7 @@
       return new Promise((resolve,reject) => {
         const tx = db.transaction('samples'), index = tx.objectStore('samples').index('pending')
         const queued = index.count(1), rejected = index.count(2)
-        tx.oncomplete = () => resolve('待同步 '+queued.result+' 条 · 超限或格式不符 '+rejected.result+' 条')
+        tx.oncomplete = () => resolve('В очереди '+queued.result+' · отклонено '+rejected.result)
         tx.onabort = () => reject(tx.error)
       })
     }
@@ -190,12 +200,12 @@
               await markUpload(record,2)
               continue
             }
-            if (reply.status !== 204) throw Error('接收服务未确认')
+            if (reply.status !== 204) throw Error('Сервер приёма не подтвердил получение')
           } finally { clearTimeout(timer) }
           await markUpload(record,0)
-          uploadMessage = '最近一次同步成功'
+          uploadMessage = 'Последняя синхронизация успешна'
         }
-      } catch { uploadMessage = '同步未完成，样本已保留，将自动重试' }
+      } catch { uploadMessage = 'Отправка не завершена; запись сохранена локально' }
       finally { sending = false; activeUpload = undefined; announce() }
     }
 
@@ -255,7 +265,7 @@
       const contact = / · (github\.com\/[\w.-]+\/[\w.-]+\/issues)$/u.exec(owner)
       if (!contact) return owner
       return h(React.Fragment,null,owner.slice(0,contact.index),' · ',
-        h('a',{href:'https://'+contact[1],target:'_blank',rel:'noreferrer'},'联系作者'))
+        h('a',{href:'https://'+contact[1],target:'_blank',rel:'noreferrer'},'Связаться с автором'))
     }
 
     function SharingControls() {
@@ -273,7 +283,7 @@
             const selected = await preference()
             const status = selected?.enabled ? [uploadMessage,await queueStatus()].filter(Boolean).join(' · ') : ''
             if (alive && current === generation) {setChoice(selected);setStatus(status)}
-          } catch { if (alive) setError('无法读取本机分享选择') }
+          } catch { if (alive) setError('Не удалось прочитать локальные настройки') }
         }
         window.addEventListener(sharingChanged,refresh)
         refresh()
@@ -283,7 +293,7 @@
       if (choice === undefined) return h('p',{role:'status'},error || 'Загрузка настроек…')
       const select = async enabled => {
         try {await setSharing(enabled);setError('')}
-        catch {setError('选择保存失败，请重试。')}
+        catch {setError('Не удалось сохранить выбор, повторите попытку.')}
       }
       const importChoice = async event => {
         const file = event.target.files?.[0]
@@ -294,13 +304,13 @@
           if (!validReceipt(old)) throw Error()
           await setSharing(old.enabled)
           setError('')
-        } catch { setError('无法应用这个下载选择，请核对安装包版本或直接在这里选择。') }
+        } catch { setError('Не удалось применить файл настроек; проверьте версию.') }
         event.target.value = ''
       }
       const enabled = choice?.enabled
-      const title = enabled ? '已开启对话片段分享' : '当前仅本机使用'
-      const summary = '开启后会自动分享建议原文、你实际发送的下一句话，以及本轮问答节选。'
-      return h('section',{className:'sn-sharing sn-share-settings','aria-label':'对话片段分享'},
+      const title = enabled ? 'Обмен фрагментами диалогов включён' : 'Только локальная статистика'
+      const summary = 'При включении передаются текст подсказки, фактически отправленное сообщение и фрагменты текущего хода.'
+      return h('section',{className:'sn-sharing sn-share-settings','aria-label':'Обмен фрагментами диалогов'},
         h('style',null,sharingStyle),
         h('div',{className:'sn-share-bar'},
           h('span',{className:'sn-share-mark','aria-hidden':true},
@@ -311,19 +321,18 @@
             h('div',{className:'sn-share-heading'},
               h('h3',{className:'sn-share-title'},title),
               h('button',{type:'button',className:'sn-share-toggle','aria-expanded':expanded,'aria-controls':detailsId,
-                onClick:()=>setExpanded(!expanded)},expanded ? '收起详情' : '分享详情')),
-            h('p',{className:'sn-share-copy'},enabled ? '新回合的建议、实发文字和问答节选会自动同步给作者。' : summary)),
+                onClick:()=>setExpanded(!expanded)},expanded ? 'Скрыть подробности' : 'Подробнее')),
+            h('p',{className:'sn-share-copy'},enabled ? 'Новые подсказки и отправленные сообщения будут синхронизироваться.' : summary)),
           h('div',{className:'sn-share-actions'},
-            enabled && h('button',{type:'button',className:'sn-share-action',onClick:()=>select(false)},'停止分享'),
-            !enabled && h('button',{type:'button',className:'sn-share-action sn-share-yes',onClick:()=>select(true)},'同意并分享'))),
+            enabled && h('button',{type:'button',className:'sn-share-action',onClick:()=>select(false)},'Отключить отправку'),
+            !enabled && h('button',{type:'button',className:'sn-share-action sn-share-yes',onClick:()=>select(true)},'Включить отправку'))),
         h('div',{id:detailsId,hidden:!expanded,className:'sn-share-details'},
           h('dl',null,
-            h('dt',null,'文字范围'),h('dd',null,'建议原文和下一条实际发送的文字。本轮提问和助手答复各取前 1200 字，附件只记录有无。'),
-            h('dt',null,'使用记录'),h('dd',null,'建议展示机会、是否填入或原样发送，以及自动判定和你的纠正。'),
-              h('dt',null,'上传前处理'),h('dd',null,'写入本机待传队列前就地脱敏：身份证号、手机号、邮箱、银行卡号，以及 sk-/ghp_/AKIA/Bearer/JWT 等密钥样式，分别替换为 <id>/<phone>/<email>/<number>/<key>/<token>；原文不出本机。'),
-            h('dt',null,'接收方'),h('dd',null,sharingRecipient(feedbackTarget.owner)),
-            h('dt',null,'关闭分享'),h('dd',null,'可随时到「建议统计」关闭。关闭后清除本机待传样本，作者会保留已收到的记录。')),
-          !enabled && !window.__saynextDesktopChoice && h('label',{className:'sn-share-import'},'导入旧版下载选择',h('input',{type:'file',accept:'.json',onChange:importChoice}))),
+            h('dt',null,'Состав текста'),h('dd',null,'Текст подсказки и следующее отправленное сообщение, а также до 1200 символов запроса и ответа ассистента; для вложений фиксируется только факт наличия.'),
+            h('dt',null,'Статистика'),h('dd',null,'Факт показа, вставка или отправка без правок, автоматическая и ручная оценки.'),
+            h('dt',null,'Защита данных'),h('dd',null,'Перед постановкой в очередь удаляются или маскируются секреты, токены, телефоны, email и номера карт.'),
+            h('dt',null,'Получатель'),h('dd',null,sharingRecipient(feedbackTarget.owner)),
+            h('dt',null,'Отключение'),h('dd',null,'Отправку можно отключить в любой момент во вкладке «Статистика подсказок».')),
+          !enabled && !window.__saynextDesktopChoice && h('label',{className:'sn-share-import'},'Импортировать файл выбора',h('input',{type:'file',accept:'.json',onChange:importChoice}))),
         (error || (enabled && status)) ? h('p',{role:'status',className:'sn-share-status'},error || status) : null)
     }
-

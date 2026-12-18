@@ -290,9 +290,10 @@ async function main() {
   check('I5', filled.some(([sid, t]) => sid === 's1' && t === payload.items[0].text) && ev.prevented === true && ev.stopped === true, `filled=${JSON.stringify(filled)}`)
 
   // 卸载后监听器全部撤掉
-  const before = windowListeners.length
+  // 只数 keydown：每个实例还会挂一个 sharingChanged，拿「全部监听器」做基准会算错。
+  const beforeKeydown = windowListeners.filter((l) => l.type === 'keydown').length
   unmount(id)
-  check('I6', windowListeners.filter((l) => l.type === 'keydown').length === before - 1, `keydown 监听=${windowListeners.filter((l) => l.type === 'keydown').length}`)
+  check('I6', windowListeners.filter((l) => l.type === 'keydown').length === beforeKeydown - 1, `keydown 监听=${windowListeners.filter((l) => l.type === 'keydown').length}`)
 
   unmount(ib)
   check('I7', liveIntervals.size === 0, `留下的定时器=${liveIntervals.size}`)

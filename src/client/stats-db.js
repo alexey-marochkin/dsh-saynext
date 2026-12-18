@@ -63,7 +63,7 @@
     }
 
     // 同一设备的多个窗口在同一个读写事务内合并，视图重绘不会增加回合数。
-    async function updateRound(sessionId, turn, change, value, eventTime, detail, filledText) {
+    async function updateRound(sessionId, turn, change, value, eventTime, detail, filledText, meta) {
       await startupChoice
       const db = await statsDb()
       return new Promise((resolve, reject) => {
@@ -87,6 +87,12 @@
               if (row.filledText !== filled) { row.filledText = filled; changed = true }
             }
             if (!row.text) { row.text = value; row.pending = 1; changed = true }
+            // Локальные метаданные для анализа качества по модели, версии промпта и времени генерации.
+            if (meta && typeof meta === 'object') {
+              for (const key of ['promptVersion','model','nCandidates','latencyMs','chosenRank']) {
+                if (meta[key] !== undefined && row[key] !== meta[key]) { row[key] = meta[key]; changed = true }
+              }
+            }
             if (change === 'filled' && !row.filled) { row.filled = true; changed = true }
             if (change === 'filled' && Number.isSafeInteger(detail)) { row.candidateIndex = detail; changed = true }
           } else if (change === 'outcome' && row.pending === 1) {
@@ -124,6 +130,31 @@
     }
 
 
+    /**
+     * Извлекает текст последнего ответа ассистента для указанного хода turn.
+     * locations.getTurn индексирует только узлы пользователя, поэтому обходим chat.nodes напрямую.
+     */
+    function assistantBefore(chat, turn) {
+      const text = node => node?.blocks?.filter(b => b.kind === 'text').map(b => b.text).join('') ?? ''
+      const all = []
+      try {
+        for (const node of chat?.nodes?.values?.() ?? []) {
+          if (node?.kind !== 'assistant' || text(node) === '') continue
+          all.push({ node, at: Number(node.turn ?? node.data?.turn ?? Number.NaN) })
+        }
+      } catch {
+        return null
+      }
+      const timed = all.filter(item => Number.isFinite(item.at) && item.at <= turn)
+      if (timed.length) {
+        timed.sort((a, b) => a.at - b.at)
+        return text(timed[timed.length - 1].node).slice(0, 1200) || null
+      }
+      // Если поле turn отсутствует, берём единственный ответ ассистента только до начала следующего хода.
+      if (all.length === 1 && !chat?.timeline?.turns?.get(turn + 1)) return text(all[0].node).slice(0, 1200) || null
+      return null
+    }
+
     function followingMessage(chat, turn) {
       const next = chat?.timeline?.turns?.get(turn + 1)
       if (!next?.start || !chat.locations?.getTurn || !chat.nodes?.get) return undefined
@@ -155,9 +186,7 @@
         let previousUser = null, previousAssistant = null
         if (row.shareId && feedbackTarget) {
           previousUser = priorRequest(chat, row.turn).slice(0,1200)
-          const last = [...chat.locations.getTurn(row.turn)].reverse().map(k => chat.nodes.get(k))
-            .find(n => n?.kind === 'assistant' && n.blocks?.some(b => b.kind === 'text'))
-          previousAssistant = last?.blocks.filter(b=>b.kind === 'text').map(b=>b.text).join('').slice(0,1200) ?? null
+          previousAssistant = assistantBefore(chat, row.turn)
         }
         await updateRound(sessionId, row.turn, 'outcome', {outcome, auto, follow, previousUser, previousAssistant})
       }
@@ -179,4 +208,3 @@
         rewritten: sent.filter(r => r.filled && r.outcome === 'different').length,
       }
     }
-

@@ -7,10 +7,16 @@ import {join} from 'node:path'
 // 落盘镜像：两次写入必须是覆盖，不能拼接出非法 JSON（appendFileSync 的旧写法会）。
 test('连续两次发布会覆盖同一份镜像，内容始终是合法 JSON', async () => {
   const home = mkdtempSync(join(tmpdir(), 'saynext-mirror-'))
-  const saved = {home: process.env.HOME, userProfile: process.env.USERPROFILE, test: process.env.DSH_SAYNEXT_TEST}
+  const saved = {
+    home: process.env.HOME,
+    userProfile: process.env.USERPROFILE,
+    dshHome: process.env.DSH_HOME,
+    test: process.env.DSH_SAYNEXT_TEST,
+  }
   const handlers = []
   process.env.HOME = home
   process.env.USERPROFILE = home
+  delete process.env.DSH_HOME
   delete process.env.DSH_SAYNEXT_TEST
   try {
     const mod = await import(new URL('../lib/index.js', import.meta.url).href + '?mirror=1')
@@ -56,6 +62,8 @@ test('连续两次发布会覆盖同一份镜像，内容始终是合法 JSON', 
     else process.env.HOME = saved.home
     if (saved.userProfile === undefined) delete process.env.USERPROFILE
     else process.env.USERPROFILE = saved.userProfile
+    if (saved.dshHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = saved.dshHome
     if (saved.test === undefined) delete process.env.DSH_SAYNEXT_TEST
     else process.env.DSH_SAYNEXT_TEST = saved.test
   }
