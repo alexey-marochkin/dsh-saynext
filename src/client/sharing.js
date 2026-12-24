@@ -8,7 +8,7 @@
     // 具体接收方在 feedback-target.json 里；build.mjs 会把它写成带标记的单行常量，
     // 打包脚本 scripts/package-feedback.mjs 依赖这对标记做替换。
     const feedbackTarget = null
-    const feedbackVersion = '0.3.1'
+    const feedbackVersion = '0.3.2'
     const policy = 'paired-text-v1'
     const sharingChanged = 'saynext-sharing-changed'
     const targetKey = feedbackTarget && JSON.stringify([policy, feedbackTarget.url, feedbackTarget.owner])
