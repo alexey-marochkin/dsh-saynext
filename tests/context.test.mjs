@@ -18,6 +18,22 @@ const correction = (id, args, kind = 'success') => [
   event('command/done', {commandId:id, kind}),
 ]
 
+test('Подсказка не цитирует метки Bili из ответа, но сохраняет ввод и примеры кода', () => {
+  const tag = '\x3cacp dir="res" tokens="1.2K" type="text" time="2026-12-28 18:04:05"\x3em02858\x3c/acp\x3e'
+  const anchor = '\x3cbili-anchor rid="2858"\x3e\x3c/bili-anchor\x3e'
+  const blocks = [{type:'text', text:tag + 'Готово'}, {type:'text', text:anchor}]
+  const log = round(1, 'Проверь данные', blocks)
+  const saved = structuredClone(log)
+  for (const result of [frameTranscript({log}), frame(...pair('Проверь данные', tag + 'Готово' + anchor))]) {
+    assert.equal(result.messages.at(-1).content, 'Готово')
+    assert.doesNotMatch(result.prompt, /bili-anchor|\x3cacp /)
+  }
+  assert.deepEqual(log, saved)
+  const sample = `Пример: \`${anchor}\` внутри текста`
+  const result = frame(...pair(anchor, sample))
+  assert.deepEqual(result.messages.map(m => m.content), [anchor, sample])
+})
+
 test('三个成对回合按距离分配篇幅，长期目标和带出处的旧约束仍在', () => {
   const x = frame(...pair('我要给新员工上一堂课。只用公开资料。','要不要改成给经理上课？'),
     ...pair('先梳理资料','已整理好目录。'), ...pair('甲'.repeat(1100),'A'.repeat(1600)),

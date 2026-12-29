@@ -82,6 +82,7 @@ async function run(texts, messages, config = {}, extra = {}) {
   check('K2a', calls.n === 2, `调用次数=${calls.n}`)
   check('K2b', payload.includes('pnpm pack'), payload.slice(0, 120))
   check('K2c', calls.prompts[1]?.includes('пустым согласием'), 'Повторный запрос объясняет отказ из-за пустого согласия')
+  check('K2d', calls.requests.every(r => r.purpose === 'saynext' && r.sessionId === 'session-demo'), 'Обе попытки объявлены как вспомогательные вызовы текущей сессии')
 }
 
 // K3：两句都附和 → 整轮不写
